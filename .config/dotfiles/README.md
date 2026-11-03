@@ -40,24 +40,25 @@ The tmux config uses `M-[` / `M-]` (Alt+brackets) for switching windows. To use 
 
 Custom zsh functions live in `programs.zsh.initContent` in `home.nix`. They take effect after a `nix-rebuild`.
 
-### `optimize` — shrink video for sharing
+### `optimize` — compress video for sharing
 
-Re-encodes one or more videos into a small, shareable H.265/HEVC file. Output is written alongside the source with a `.opt.mp4` extension (`clip.mov` → `clip.opt.mp4`), and the optimized file(s) are revealed in Finder when done.
+Re-encodes one or more videos into a shareable H.265/HEVC file, preserving resolution by default so screen recordings keep readable text. Output is written alongside the source with a `.opt.mp4` extension (`clip.mov` → `clip.opt.mp4`), and the optimized file(s) are revealed in Finder when done.
 
 ```bash
-optimize input.mov          # -> input.opt.mp4
+optimize input.mov          # original resolution, CRF 16 -> input.opt.mp4
+optimize --small input.mov  # up to 720p, CRF 22 -> input.opt.mp4
 optimize *.mp4 clip.mkv     # batch; skips anything already named *.opt.mp4
 ```
 
-Encoding profile (tuned for small files / quick chat-and-DM sharing, not archival):
+Encoding profiles:
 
-- **Codec:** H.265/HEVC via software `libx265` (best compression per byte).
-- **Quality:** CRF 32, `preset faster` — aggressively small; visibly soft on a large screen.
-- **Resolution:** fits within 1280×720, aspect ratio preserved, **downscale only** — smaller/lower-res videos are left untouched. Portrait video is handled correctly (ffmpeg autorotate).
-- **Compatibility:** `-tag:v hvc1` and `-pix_fmt yuv420p` so Apple apps, QuickTime, and Safari play it; `-movflags +faststart` for web streaming. HEVC is not universal — some upload targets (older Android, certain web forms) still prefer H.264.
-- **Audio:** AAC 96k stereo.
+- **Default:** software `libx265`, CRF 16, `preset slow`; preserves the source resolution, rounding odd dimensions down by one pixel for `yuv420p`; AAC 192k stereo.
+- **`--small`:** software `libx265`, CRF 22, `preset slow`; fits within 1280×720 with the aspect ratio preserved, downscaling only; AAC 128k stereo. This trades text and image detail for a smaller file.
+- **Compatibility:** `-tag:v hvc1` and `-pix_fmt yuv420p` for Apple playback; `-movflags +faststart` for web streaming. HEVC is not universal — some upload targets still prefer H.264. FFmpeg autorotation handles portrait video.
 
-Safety: never overwrites (uses `-n` plus a pre-check), skips inputs already named `*.opt.mp4`, removes the partial file if ffmpeg fails, and prints a `12.3MB -> 4.1MB (33% of original)` summary per file. Requires `ffmpeg` (installed via Homebrew).
+Both profiles favour detail over the smallest file. The slower preset spends more time compressing; output can be larger than before, and an already compressed source may not shrink. Use the original source when retrying, since re-encoding cannot restore detail lost in an earlier encode.
+
+Safety: never overwrites (uses `-n` plus a pre-check), skips inputs already named `*.opt.mp4`, removes the partial file if ffmpeg fails, and prints a `12.3MB -> 4.1MB (33% of original)` summary per file. Both profiles use the same output name. Requires `ffmpeg` (installed via Homebrew).
 
 ## Gotchas
 

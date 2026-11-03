@@ -167,15 +167,25 @@ in
         fi
       }
 
-      # optimize: re-encode video(s) into a small, shareable H.265/HEVC file.
-      #   <name>.<ext> -> <name>.opt.mp4   (libx265, capped at 720p, aggressive CRF 32)
+      # optimize: compress video(s) for sharing, preserving resolution by default.
+      #   <name>.<ext> -> <name>.opt.mp4   (libx265, CRF 16, preset slow)
+      #   --small: fit within 1280x720, CRF 22, preset slow
       # hvc1 tag + yuv420p keep it playable on Apple apps/browsers; faststart for web.
       # Reveals the optimized file(s) in Finder when done.
       optimize() {
         emulate -L zsh
+        local scale_filter="scale=trunc(iw/2)*2:trunc(ih/2)*2"
+        local preset=slow crf=16 audio_bitrate=192k
+        if [[ "''${1-}" == --small ]]; then
+          scale_filter="scale='min(1280,iw)':'min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"
+          crf=22 audio_bitrate=128k
+          shift
+        fi
+        [[ "''${1-}" == -- ]] && shift
         if (( $# == 0 )); then
-          print -u2 "optimize: shrink video(s) to small H.265 for sharing -> <name>.opt.mp4"
-          print -u2 "usage: optimize <video> [more videos...]"
+          print -u2 "optimize: compress video(s) to H.265 for sharing -> <name>.opt.mp4"
+          print -u2 "usage: optimize [--small] [--] <video> [more videos...]"
+          print -u2 "default: original resolution, CRF 16; --small: up to 720p, CRF 22"
           return 2
         fi
         zmodload -F zsh/stat b:zstat 2>/dev/null
@@ -195,9 +205,9 @@ in
           fi
           print -u2 "optimize: $in -> $out"
           if ! ffmpeg -hide_banner -loglevel warning -stats -n -i "$in" \
-              -vf "scale='min(1280,iw)':'min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
-              -c:v libx265 -preset faster -crf 32 -tag:v hvc1 -pix_fmt yuv420p \
-              -c:a aac -b:a 96k -ac 2 \
+              -vf "$scale_filter" \
+              -c:v libx265 -preset "$preset" -crf "$crf" -tag:v hvc1 -pix_fmt yuv420p \
+              -c:a aac -b:a "$audio_bitrate" -ac 2 \
               -movflags +faststart "$out"; then
             print -u2 "optimize: ffmpeg failed for: $in"
             [[ -f "$out" ]] && rm -f "$out"
