@@ -3,4 +3,5 @@
 .secrets.env
 # symlinks are different across machines. Don't share these between machines to avoid breaking shell for all machines except yours
 .zshrc
-
+.zprofile
+.zprofile.before-home-manager

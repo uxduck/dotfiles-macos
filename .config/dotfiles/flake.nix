@@ -63,7 +63,7 @@
             tmux
             vim
             neovim
-            nixfmt-rfc-style
+            nixfmt
             # For Flutter, Android and iOS
             # too out of date
             # bundler
@@ -362,6 +362,8 @@
         home-manager.extraSpecialArgs = {
           inherit username;
         };
+        # Preserve existing files when Home Manager takes over (e.g. ~/.zprofile).
+        home-manager.backupFileExtension = "before-home-manager";
         home-manager.useGlobalPkgs = true;
         home-manager.useUserPackages = true;
         home-manager.users.${username} = import ./home.nix;

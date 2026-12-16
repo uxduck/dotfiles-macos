@@ -36,6 +36,10 @@ The tmux config uses `M-[` / `M-]` (Alt+brackets) for switching windows. To use 
 1. Set **both** Option keys to Esc+: Settings > Profiles > Keys > General > Left Option key = Esc+, Right Option key = Esc+
 2. Re-add `#` (lost on UK keyboards where `#` = Option+3): Settings > Profiles > Keys > Key Mappings > **+** > Keyboard shortcut: Option+3, Action: Send Text, Value: `#`
 
+## Shell startup
+
+Home Manager generates `~/.zshenv`, `~/.zprofile`, and `~/.zshrc`. Edit `programs.zsh.profileExtra` in `home.nix` for login-shell integrations such as Homebrew and OrbStack. The first activation preserves an existing plain `~/.zprofile` as `~/.zprofile.before-home-manager`; the generated symlink and backup are not tracked in Git.
+
 ## Shell functions
 
 Custom zsh functions live in `programs.zsh.initContent` in `home.nix`. They take effect after a `nix-rebuild`.
