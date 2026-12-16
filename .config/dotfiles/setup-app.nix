@@ -54,7 +54,7 @@
         fi
 
         echo "set up: mise tools"
-        # Use the global config even when setup is launched from a project.
+        # Use the global config regardless of which directory you run setup from.
         "${userHome}/.local/bin/mise" --cd "${userHome}" install
 
         echo "set up: Rust (via rustup)"
