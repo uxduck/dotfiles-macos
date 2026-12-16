@@ -53,6 +53,10 @@
           curl https://mise.run | sh
         fi
 
+        echo "set up: mise tools"
+        # Use the global config even when setup is launched from a project.
+        "${userHome}/.local/bin/mise" --cd "${userHome}" install
+
         echo "set up: Rust (via rustup)"
         if test -d "${userHome}/.cargo"; then
           echo "skip: rustup already installed"

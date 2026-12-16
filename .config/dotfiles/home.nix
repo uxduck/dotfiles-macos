@@ -58,7 +58,9 @@ in
       # ADB for android studio old emulator API level 21
       # pnpm global commands live in $PNPM_HOME/bin; retain $PNPM_HOME for older installs.
       # Orca bundles its CLI in the desktop app.
-      PATH = "/opt/homebrew/bin:/opt/homebrew/sbin:$BUN_INSTALL/bin:$HOME/repos/flutter/bin:$HOME/Library/Android/sdk/platform-tools:/Library/Frameworks/GStreamer.framework/Versions/Current/bin:${pnpmHome}/bin:${pnpmHome}:$HOME/.opencode/bin:$HOME/.vite-plus/bin:/Applications/Orca.app/Contents/Resources/bin:$PATH";
+      # mise shims come first so Node and pnpm resolve to mise's versions in non-interactive shells too
+      # (scripts, IDEs, agents), which do not load interactive shell activation.
+      PATH = "$HOME/.local/share/mise/shims:/opt/homebrew/bin:/opt/homebrew/sbin:$BUN_INSTALL/bin:$HOME/repos/flutter/bin:$HOME/Library/Android/sdk/platform-tools:/Library/Frameworks/GStreamer.framework/Versions/Current/bin:${pnpmHome}/bin:${pnpmHome}:$HOME/.opencode/bin:$HOME/.vite-plus/bin:/Applications/Orca.app/Contents/Resources/bin:$PATH";
       GOOGLE_JAVA_FORMAT_PATH = "/opt/google-java-format-1.13.0-all-deps.jar";
       # We set the PNPM_HOME to ensure pnpm can install global packages
       PNPM_HOME = pnpmHome;
@@ -328,7 +330,7 @@ in
   home.packages = with pkgs; [
     duti
     jetbrains-mono
-    pnpm
+    # pnpm comes from mise (~/.config/mise/config.toml), not Nix.
     zoxide
     # Maple Mono (Ligature TTF unhinted)
     maple-mono.truetype
