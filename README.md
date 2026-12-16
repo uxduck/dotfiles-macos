@@ -18,15 +18,15 @@ xcode-select --install
 ```bash
 echo "Clone the repo into ~/.cfg"
 git clone --bare https://github.com/uxduck/dotfiles-macos.git $HOME/.cfg
-cf() {
+dotfiles() {
     /usr/bin/git --git-dir=$HOME/.cfg --work-tree=$HOME "$@"
 }
 echo "Hide untracked files"
-cf config --local status.showUntrackedFiles no
+dotfiles config --local status.showUntrackedFiles no
 echo "Getting files"
-cf checkout
-cf remote set-url origin git@github.com:uxduck/dotfiles-macos.git
-cf update-index --assume-unchanged .gitconfig
+dotfiles checkout
+dotfiles remote set-url origin git@github.com:uxduck/dotfiles-macos.git
+dotfiles update-index --assume-unchanged .gitconfig
 # Install rosetta
 softwareupdate --install-rosetta --agree-to-license
 
@@ -46,13 +46,15 @@ sudo NIX_DARWIN_HOST="$(scutil --get LocalHostName)" NIX_DARWIN_USER="$(whoami)"
 
 ### Making changes
 
+`dotfiles` and its short alias `dtf` both run Git against this dotfiles repository.
+
 - Make changes to any config
 - Use lazygit for covenience: run `cflg` (it runs `lazygit --git-dir=$HOME/.cfg --work-tree=$HOME`)
-- Add the file to the git staging area: run `cf add $filename`
-- Commit: run `cf commit -m "example commit message"`
-- push to github: run `cf push`
-- [on other machines] pull changes: `cf pull`
-- Any other git commands? Use `cf` instead of git
+- Add the file to the git staging area: run `dotfiles add $filename`
+- Commit: run `dotfiles commit -m "example commit message"`
+- push to github: run `dotfiles push`
+- [on other machines] pull changes: `dotfiles pull`
+- Any other git commands? Use `dotfiles` instead of git
 
 ### Updating the nix flake
 

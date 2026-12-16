@@ -56,9 +56,9 @@ in
       # SSH_AUTH_SOCK="$HOME/.bitwarden-ssh-agent.sock";
       # Prefer the normal Apple Silicon Homebrew over any stale /usr/local shim from /etc/paths.
       # ADB for android studio old emulator API level 21
-      # We add The pnpm home directory to the PATH so that `pnpm install -g $package` doesn't error
+      # pnpm global commands live in $PNPM_HOME/bin; retain $PNPM_HOME for older installs.
       # Orca bundles its CLI in the desktop app.
-      PATH = "/opt/homebrew/bin:/opt/homebrew/sbin:$BUN_INSTALL/bin:$HOME/repos/flutter/bin:$HOME/Library/Android/sdk/platform-tools:/Library/Frameworks/GStreamer.framework/Versions/Current/bin:${pnpmHome}:$HOME/.opencode/bin:$HOME/.vite-plus/bin:/Applications/Orca.app/Contents/Resources/bin:$PATH";
+      PATH = "/opt/homebrew/bin:/opt/homebrew/sbin:$BUN_INSTALL/bin:$HOME/repos/flutter/bin:$HOME/Library/Android/sdk/platform-tools:/Library/Frameworks/GStreamer.framework/Versions/Current/bin:${pnpmHome}/bin:${pnpmHome}:$HOME/.opencode/bin:$HOME/.vite-plus/bin:/Applications/Orca.app/Contents/Resources/bin:$PATH";
       GOOGLE_JAVA_FORMAT_PATH = "/opt/google-java-format-1.13.0-all-deps.jar";
       # We set the PNPM_HOME to ensure pnpm can install global packages
       PNPM_HOME = pnpmHome;
@@ -117,7 +117,8 @@ in
       alias lg="lazygit"
 
       # dotfiles
-      alias cf='/usr/bin/git --git-dir=$HOME/.cfg --work-tree=$HOME'
+      alias dotfiles='/usr/bin/git --git-dir=$HOME/.cfg --work-tree=$HOME'
+      alias dtf='/usr/bin/git --git-dir=$HOME/.cfg --work-tree=$HOME'
       # lazygit for dotfiles
       alias cflg="lazygit --git-dir=$HOME/.cfg --work-tree=$HOME"
 
