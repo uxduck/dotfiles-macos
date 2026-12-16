@@ -137,7 +137,7 @@ in
       alias dotfiles='/usr/bin/git --git-dir=$HOME/.cfg --work-tree=$HOME'
       alias dtf='/usr/bin/git --git-dir=$HOME/.cfg --work-tree=$HOME'
       # lazygit for dotfiles
-      alias cflg="lazygit --git-dir=$HOME/.cfg --work-tree=$HOME"
+      alias dlg="lazygit --git-dir=$HOME/.cfg --work-tree=$HOME"
 
       setopt completealiases
 

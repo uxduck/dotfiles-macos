@@ -49,7 +49,7 @@ sudo NIX_DARWIN_HOST="$(scutil --get LocalHostName)" NIX_DARWIN_USER="$(whoami)"
 `dotfiles` and its short alias `dtf` both run Git against this dotfiles repository.
 
 - Make changes to any config
-- Use lazygit for covenience: run `cflg` (it runs `lazygit --git-dir=$HOME/.cfg --work-tree=$HOME`)
+- Use lazygit for covenience: run `dlg` (it runs `lazygit --git-dir=$HOME/.cfg --work-tree=$HOME`)
 - Add the file to the git staging area: run `dotfiles add $filename`
 - Commit: run `dotfiles commit -m "example commit message"`
 - push to github: run `dotfiles push`
