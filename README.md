@@ -42,7 +42,7 @@ sudo NIX_DARWIN_HOST="$(scutil --get LocalHostName)" NIX_DARWIN_USER="$(whoami)"
 - Optional:
   - Run setup app for initial provisioning (SSH keys, TPM, etc.): `NIX_DARWIN_USER="$(whoami)" nix run ~/.config/dotfiles#setup --impure`
   - to clear all dock icons, run `nix run ~/.config/dotfiles#reset-dock-icons`
-- Optional: If you'd like to use GPG keys, configure machine to use a new subkey from your GPG key. See [Adding a machine subkey](#adding-a-machine-subkey).
+- For signed commits, [set up GPG](#set-up-gpg) with the existing signing subkey.
 
 ### Making changes
 
@@ -62,7 +62,7 @@ sudo NIX_DARWIN_HOST="$(scutil --get LocalHostName)" NIX_DARWIN_USER="$(whoami)"
   - This helps update the flake inputs, which will pull the latest versions of the Homebrew taps
 - Then rebuild as normal: `nix-rebuild`
 
-For more details on Nix configuration, environment variables, manually managed configs (NeoVim, Tmux), and GPG key syncing/expiry, see [`~/.config/dotfiles/README.md`](.config/dotfiles/README.md).
+For more details on Nix configuration, environment variables, manually managed configs (NeoVim, Tmux), and GPG key sync and Pinentry, see [`~/.config/dotfiles/README.md`](.config/dotfiles/README.md).
 
 ## Limitations
 
@@ -77,78 +77,59 @@ For more details on Nix configuration, environment variables, manually managed c
 
 ## Set up GPG
 
-I use GPG subkeys on my machines, with a GPG key on a Yubikey/smartcard.
+My trusted Macs use the same passphrase-protected GPG signing subkey. The primary
+and encryption private keys stay on the YubiKey. I can sign commits with the
+YubiKey unplugged. The signing fingerprint is the same on each Mac.
 
-### Set up GPG key
+- **Verify signatures or refresh an existing Mac.** [Sync the public certificate](.config/dotfiles/README.md#sync-the-public-certificate).
+- **Sign on a new Mac.** Sync the public certificate, then [copy the existing signing subkey once](.config/dotfiles/README.md#copy-the-signing-subkey-once).
+  Skip the private transfer if the subkey is already present.
 
-- Create PGP key using GPG: run `gpg --full-generate-key`
-- Back up the private key
-  - You could create a QR (or split across multiple QR codes) or store the private key digitally. For example, you could encrypt the private key using GPG and upload it to a password manager, or keep on a USB stick.
-  - #not-done create paper copy with QR code. See <https://security.stackexchange.com/questions/51771/where-do-you-store-your-personal-private-gpg-key>
-  - First I export the private and public keys into files:
+The signing subkey has no expiry. A new Mac doesn't need a new GPG identity,
+a per-machine subkey or an annual renewal. If a copy is compromised, revoke the
+subkey using the primary key on a trusted machine, distribute the updated
+certificate and replace the subkey on every Mac that held it.
 
-```
-gpg --export-secret-keys 0x5FC80BAF2B00A4F9 > gpg.$USER.$(date +%Y%m%d)
-gpg --export 0x5FC80BAF2B00A4F9 > gpg.$USER.$(date +%Y%m%d).pub
-```
+### Configure Git
 
-- I keep it digitally in my password manager. You could then either add a passphrase to the private key, or use gpg symmetric encryption.
-- I use `gpg --symmetric $filename` which will generate an encrypted file: `$filename.gpg`. It will ask for a password.
-- To decrypt, run `gpg $filename`.
-
-### Add it to Github
-
-- Open GitHub's [key page](https://github.com/settings/keys) and click **add new GPG key**
-  - Name it following a meaningful format, e.g. , e.g. `ben.20231006`
-- Reminder: Re-export public key and replace existing GPG key on Github, otherwise the subkey won't be recognized by Github.
-  - Run `gpg --export --armor $public_key_id > gpg.$(whoami).$(date +%Y%m%d).pub`
-  - Copy to clipboard: `cat gpg.$(whoami).$(date +%Y%m%d).pub | pbcopy`
-  - Paste the output into a new GPG key. Name it the same as the file to be consistent.
-
-### Configure git
-
-- See your existing config: `git config --global --list`
-- Configure to use this new key:
-  - Run: `git config --global commit.gpgsign true`
-  - Run: `git config --global user.signingkey $signing_key`, update it to use your public key. You can get the from `gpg --list-keys`
-  - Run: `git config --global gpg.program "$(which gpg)"` so that other apps (e.g. GitHub app, and obisidian-git for Obisidian) can find gpg and won't throw error. See [Git Hub Desktop on Mac, error: cannot run gpg: No such file or directory](https://stackoverflow.com/a/37261769/7365866).
-- Test:
-  - Make some changes to a repo and create a git commit
-  - Check commit includes GPG signature: `git log --show-signature`
-
-### Configure other machines to trust the public key
-
-- To fix the issue: Not certified with trusted signature
+The checked-in [Git config](.gitconfig) selects the signing subkey and enables
+commit and tag signing. Check the effective settings inside the repo first.
+Importing a GPG key leaves any existing SSH signing setup in place.
 
 ```bash
-gpg: Signature made Fri  6 Oct 14:39:04 2023 BST
-gpg:                using RSA key 6A4BE50A13CE50C14E3187955FC80BAF2B00A4F9
-gpg: Good signature from "Ben Butterworth (https://orth.uk) <24711048+uxduck@users.noreply.github.com>" [unknown]
-gpg: WARNING: This key is not certified with a trusted signature!
-gpg:          There is no indication that the signature belongs to the owner.
-Primary key fingerprint: 6A4B E50A 13CE 50C1 4E31  8795 5FC8 0BAF 2B00 A4F9
+git config --show-origin --get-regexp '^(gpg\.format|gpg\.program|user\.signingkey|commit\.gpgsign|tag\.gpgsign)$'
 ```
 
-- Download the public key onto the device (e.g. using Airdrop, Bitwarden secure note, file server)
-- install `GnuPG` and `pinentry-mac`: run `brew install gnupg pinentry-mac`
-- Import the public key into the machine: `gpg --import $file`
-- List available keys to get the key id: `gpg --list-keys`
-- Edit the key: run `gpg --edit-key $key_id`
-  - enter `trust`, and select `5` (Ultimate trust - you created this key).
+To switch a Mac to this setup, use the following settings. The trailing `!`
+selects the exact signing subkey. SSH authentication for pushing and pulling
+is independent of commit signing.
 
-### Adding a machine subkey
+```bash
+git config --global gpg.format openpgp
+git config --global gpg.program /run/current-system/sw/bin/gpg
+git config --global user.signingkey '0x0541CB6FA5A1DD15!'
+git config --global commit.gpgsign true
+git config --global tag.gpgsign true
+```
 
-- Create one subkey for each machine. This avoids needing to plug in your smartcard every time you want to make a commit. Get a subkey and use that instead so I don't need hardware plugged in.
-- Plug in yubikey
-- Let machine detect it, run `gpg --edit-card`
-- Create subkey: run `gpg --edit-key $public_key_id`
-  - You should see "secret key is available"
-  - run `addkey`
-  - Select `4`: `z(4) RSA (sign only)` and enter `4096`
-  - Select an expiry date
-    - It's better to extend the expiry date of existing subkeys instead of creating a new one. Why? After using a subkey on GitHub, you cannot delete it from the public key. Commits signed with that public subkey will be unverified if the new GPG public key doesn't include that subkey. This doesn't mean there is a tradeoff between the size of the GPG public key and how frequently you expire subkeys, because you can just extend the expiry date of the subkey.
-  - Save it: run `save`
-- and configure Git to use it: `git config --global user.signingkey $sub_key_id`
-- Export the public key, run Run `gpg --export --armor $public_key_id > gpg.$(whoami).$(date +%Y%m%d).pub`
-- Save this public key somewhere (e.g. in a password manager). You should use this public key the next time you add a subkey, because you can only upload 1 public key for all the subkeys to GitHub.
-- Update GitHub with the new public key. GitHub needs to know about the newly added subkey. You can delete your previous one, since it should be a subset of the new key. Copy it to clipboard by running run `cat gpg.$(whoami).$(date +%Y%m%d).pub | pbcopy` and paste it into <https://github.com/settings/gpg/new>
+After the next signed commit, run `git verify-commit HEAD` and
+`git log -1 --format='%GF'`. The signing fingerprint should match
+`7E602BB3B9908F6740E7D1240541CB6FA5A1DD15`.
+
+### Register the public certificate
+
+When the certificate changes, refresh its public copy in
+[GitHub's SSH and GPG key settings](https://github.com/settings/keys) and on
+any other Git hosts that verify the key. Adding a Mac with the same subkey
+doesn't change the certificate. Copy only this public export to the clipboard.
+
+```bash
+gpg --armor --export 6A4BE50A13CE50C14E3187955FC80BAF2B00A4F9 | pbcopy
+```
+
+### Creating a separate identity
+
+Use `gpg --full-generate-key` only to create a new identity. If you fork these
+dotfiles, substitute your own fingerprints in the examples and Git config.
+Keep an encrypted offline backup and a revocation certificate somewhere safe.
+The signing subkey on a Mac cannot restore the primary key.

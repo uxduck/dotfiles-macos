@@ -91,59 +91,83 @@ If `brew config` reports a `HOMEBREW_REPOSITORY` ending in `.homebrew-is-managed
 
 ## GPG keys
 
-For initial GPG key creation, backup, GitHub setup, and adding machine subkeys, see the [GPG section in ~/README.md](../../README.md#set-up-gpg).
+The [root README](../../README.md#set-up-gpg) covers Git settings and public
+key registration. These steps use the existing OpenPGP identity.
 
-GPG signing key: `0x0541CB6FA5A1DD15` (rsa4096, under primary key `0x5FC80BAF2B00A4F9`).
-Primary key + encryption subkey live on a YubiKey. The signing subkey is stored locally on each machine.
+### Check Pinentry
 
-### Syncing the signing subkey to a new machine
+Nix installs GnuPG with a macOS Pinentry app. Let GnuPG locate its bundled
+app. The old `pinentry-program /run/current-system/sw/bin/pinentry-mac`
+override pointed at a missing executable and caused `No pinentry`.
 
-On the source machine:
-
-```bash
-gpg --export-secret-subkeys --armor 0x0541CB6FA5A1DD15 > ~/signing-subkey.asc
-gpg --export --armor gpg@tlduck.com > ~/pubkey.asc
-```
-
-On the new machine:
+After pulling changes to [gpg-agent.conf](../../.gnupg/gpg-agent.conf),
+reload the agent from your normal macOS account. This clears cached
+passphrases. The final command checks the app without asking for a PIN.
 
 ```bash
-gpg --import pubkey.asc
-gpg --import signing-subkey.asc
-gpg --edit-key gpg@tlduck.com trust  # set to 5 (ultimate)
+gpgconf --check-options gpg-agent
+gpgconf --reload gpg-agent
+pinentry_program="$(gpgconf --list-components | awk -F: '$1 == "pinentry" {print $3}')"
+printf 'GETINFO version\nBYE\n' | "$pinentry_program"
 ```
 
-Then delete the exported files:
+### Sync the public certificate
+
+For a new Mac, finish the Nix setup and sign in to its desktop first. On a
+trusted source Mac, set the destination to the new Mac's SSH address. Remote
+Login must be available on the destination. Verify the SSH host key against
+the destination Mac and check the hostname before sending any keys.
 
 ```bash
-rm -P ~/signing-subkey.asc ~/pubkey.asc
+new_mac='your-user@your-new-mac.local'
+ssh -T "$new_mac" 'hostname && /run/current-system/sw/bin/gpg --version'
 ```
 
-- `--export-secret-subkeys` exports only the subkey's secret material, not the primary key's — the new machine can sign but not manage the key
-- `--armor` outputs ASCII instead of binary
-- `rm -P` securely deletes on macOS
-
-### Key expiry
-
-The signing subkeys expire (currently 2026-11-30). You don't need to generate new keys — just extend the expiry:
+From that same shell, send the public certificate. Repeat this step after
+changes to the certificate, such as an expiry update or revocation.
 
 ```bash
-gpg --edit-key gpg@tlduck.com
-> key 1        # select the subkey
-> expire       # set new expiry
-> save
+gpg --armor --export 6A4BE50A13CE50C14E3187955FC80BAF2B00A4F9 |
+  ssh -T "$new_mac" '/run/current-system/sw/bin/gpg --import'
 ```
 
-After extending, re-export and sync the **public key** to all other machines so they see the updated expiry:
+On the receiving Mac, check the full primary and signing fingerprints against
+a trusted record. The signing subkey ending in `0541CB6FA5A1DD15` has no
+expiry. Older expired subkeys can remain in the listing. Ownertrust is local
+to each Mac and doesn't need to change for an import.
 
 ```bash
-# source machine
-gpg --export --armor gpg@tlduck.com > ~/pubkey.asc
-# other machines
-gpg --import pubkey.asc
+gpg --list-keys --keyid-format long --with-subkey-fingerprint --list-options show-unusable-subkeys 5FC80BAF2B00A4F9
+gpg --list-secret-keys --keyid-format long --with-subkey-fingerprint
 ```
 
-The secret key doesn't change — only the public key metadata needs syncing.
+Stop here for verification only. For signing, skip the transfer below if
+`0541CB6FA5A1DD15` already appears as plain `ssb`. A `#` means the secret key
+is unavailable locally. A `>` indicates a smartcard.
+
+### Copy the signing subkey once
+
+Only do this for a trusted Mac that needs to sign. On the source Mac, use the
+same verified SSH destination. The [exact subkey selector](https://www.gnupg.org/documentation/manuals/gnupg/Specify-a-User-ID.html)
+ends in a quoted `!`. Keep it in place so the export includes only the
+intended private signing subkey. The pipe sends it over SSH without writing
+a private key file.
+
+```bash
+gpg --armor --export-secret-subkeys '7E602BB3B9908F6740E7D1240541CB6FA5A1DD15!' |
+  ssh -T "$new_mac" '/run/current-system/sw/bin/gpg --import'
+```
+
+Enter the subkey passphrase only in the GPG prompts. Check both desktops for
+Pinentry. Leave the YubiKey unplugged and test on the receiving Mac.
+
+```bash
+gpg --list-secret-keys --keyid-format long --with-subkey-fingerprint
+printf 'Signing test\n' | gpg --local-user '0x0541CB6FA5A1DD15!' --clearsign | gpg --verify
+```
+
+Look for plain `ssb` beside the signing subkey and `Good signature` from the
+test. Then [check Git's signing configuration](../../README.md#configure-git).
 
 ## LocalHostName, hostname and ComputerName
 
