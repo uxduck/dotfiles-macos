@@ -40,8 +40,21 @@
           throw "NIX_DARWIN_HOST environment variable must be set (e.g., NIX_DARWIN_HOST=\"$(scutil --get LocalHostName)\")"
         else
           h;
+      # "full" (default) is the development setup. "lite" is for machines that
+      # only need everyday apps: no dev tools, language toolchains or tmux/neovim.
+      profile =
+        let
+          p = builtins.getEnv "NIX_DARWIN_PROFILE";
+        in
+        if p == "" then
+          "full"
+        else if p == "full" || p == "lite" then
+          p
+        else
+          throw "NIX_DARWIN_PROFILE must be \"full\" or \"lite\", got \"${p}\"";
+      isLite = profile == "lite";
       config =
-        { pkgs, ... }:
+        { pkgs, lib, ... }:
         {
           # To disable nix-darwin management of nix, which determinate systems does instead
           nix.enable = false;
@@ -56,44 +69,48 @@
           # $ nix-env -qaP | grep wget
           # nixpkgs are almost always out of date with brew.
           # I don't like using Nix packages for auto updating apps because they will just add a duplicate app into /applications.
-          environment.systemPackages = with pkgs; [
-            ripgrep
-            delta
-            # Editors & Shell
-            tmux
-            vim
-            neovim
-            nixfmt
-            # For Flutter, Android and iOS
-            # too out of date
-            # bundler
-            # read permissions failing when trying to `bundle install`
-            # ruby
-            # System/Mac Utilities
-            darwin.trash
-            gnupg
-            # bartender
-            # mas  # disabled — MASError 5 on nix
-            tree
-            wget
-            htop
-            uv
-            git-extras
-            k9s
-            cmake
-            fzf
-            nmap
-            lazygit
-            # https://github.com/restic/restic
-            restic
-            # formatting code
-            dprint
-            # The tailscale package doesn't include the mac menu bar, so we use the cask instead
-            # tailscale
-          ];
+          environment.systemPackages =
+            with pkgs;
+            [
+              # Editors & Shell
+              vim
+              fzf
+              # System/Mac Utilities
+              darwin.trash
+              gnupg
+              lazygit
+              # bartender
+              # mas  # disabled — MASError 5 on nix
+              tree
+              wget
+              htop
+            ]
+            ++ lib.optionals (!isLite) [
+              ripgrep
+              delta
+              tmux
+              neovim
+              nixfmt
+              # For Flutter, Android and iOS
+              # too out of date
+              # bundler
+              # read permissions failing when trying to `bundle install`
+              # ruby
+              uv
+              git-extras
+              k9s
+              cmake
+              nmap
+              # https://github.com/restic/restic
+              restic
+              # formatting code
+              dprint
+              # The tailscale package doesn't include the mac menu bar, so we use the cask instead
+              # tailscale
+            ];
 
           # Add Podman to PATH (installed by Podman Desktop)
-          environment.systemPath = [ "/opt/podman/bin" ];
+          environment.systemPath = lib.optionals (!isLite) [ "/opt/podman/bin" ];
 
           # Tailscale is installed via Homebrew cask (see line 263) for the menu bar app
           # services.tailscale.enable = true;
@@ -248,102 +265,117 @@
             # Temporarily disabled: `brew bundle` fails with "unknown or
             # unsupported macOS version: :dunno" on macOS 26 (Tahoe) until the
             # installed Homebrew adds support. Re-enable after `brew update`.
+            # While disabled, these lists record what each profile installs;
+            # install with `brew install --cask <cask>` directly.
             enable = false;
             # Keep Homebrew itself mutable. nix-darwin only writes a Brewfile and
             # runs brew bundle, which avoids nix-homebrew's read-only Ruby bundle.
             taps = [];
 
-            brews = [
-              # also need to run `brew services start ollama`, to actually run the API which the CLI connects to
-              "ollama"
-              "fastlane"
-              "git-filter-repo"
-              "f3"
-              "fastfetch"
-              "iproute2mac"
-              "ffmpeg"
-              "gh"
-              "gmp"
-              "meson"
-              # for podman
-              "docker-credential-helper"
-              "mkcert"
-              "imagemagick"
-              "pinentry-mac"
-              "pam-reattach"
-              "sccache"
-              "scrcpy"
-              "cloc"
-            ];
+            brews =
+              [
+                # for the `optimize` shell function
+                "ffmpeg"
+              ]
+              ++ lib.optionals (!isLite) [
+                # also need to run `brew services start ollama`, to actually run the API which the CLI connects to
+                "ollama"
+                "fastlane"
+                "git-filter-repo"
+                "f3"
+                "fastfetch"
+                "iproute2mac"
+                "gmp"
+                "meson"
+                # for podman
+                "docker-credential-helper"
+                "mkcert"
+                "imagemagick"
+                "pam-reattach"
+                "sccache"
+                "scrcpy"
+                "cloc"
+              ];
 
             # Add desktop applications here!
             # Need a custom cask? see https://github.com/Homebrew/homebrew-cask/blob/c1bc489c27f061871660c902c89a250a621fb7aa/Casks/e/eagle.rb
-            casks = [
-              # Terminal & Dev Tools
-              "iterm2"
-              "alfred"
-              "tailscale-app"
-              "notunes"
-              "surfshark"
-              "trailer"
-              "alt-tab"
-              "customshortcuts"
-              # the nix package errors when it is not located in /Applications
-              "android-studio"
-              "itsycal"
-              "pdf-expert"
-              "db-browser-for-sqlite"
-              "dbeaver-community"
-              "postico"
-              "mitmproxy"
-              "fork"
-              "jordanbaird-ice@beta"
-              # network
-              "wireshark-app"
-              # Doesn't allow you to make below/separate from the menubar
-              # "hiddenbar"
-              # Crashes on macos 26 tahoe
-              # "bartender"
-              "calibre"
-              # Productivity
-              # "cleanshot"
-              "meetingbar"
-              # "typora" # SHA-256 mismatch on download
-              "figma"
-              "ogdesign-eagle"
-              "logi-options+"
-              "keyclu"
-              # Browsers
-              # Communication
-              "signal"
-              # Utilities
-              "vlc"
-              "yubico-authenticator"
-              "keepassxc"
-              # Quick Look Plugins
-              "qlmarkdown"
-              "qlstephen"
-              # Browsers
-              "microsoft-edge"
-              "brave-browser"
-              "google-chrome"
-              "firefox"
-              # Productivity
-              "obsidian"
-              "chatgpt"
-              "claude"
-              # Dev Tools
-              "visual-studio-code"
-              # Not always needed
-              # obs-studio
-              # net-news-wire
-              # zotero
-              # qbittorrent
-              # blender
-              "monitorcontrol"
-              "betterdisplay"
-              "rectangle"
-            ];
+            casks =
+              [
+                # Fonts
+                "font-maple-mono"
+                "font-maple-mono-nf"
+                "font-maple-mono-nf-cn"
+                # Browsers
+                "google-chrome"
+                # Productivity
+                "obsidian"
+                "pdf-expert"
+                "calibre"
+                "chatgpt"
+                "claude"
+                # Utilities
+                "alfred"
+                "vlc"
+                "rectangle"
+                "tailscale-app"
+                # Terminal
+                "iterm2"
+              ]
+              # Already installed by hand on the lite Mac and adopted into Homebrew
+              # (`brew install --cask --adopt <cask>`)
+              ++ lib.optionals isLite [
+                "aerospace"
+                "bitwarden"
+                "cleanshot"
+                "slack"
+              ]
+              ++ lib.optionals (!isLite) [
+                # Terminal & Dev Tools
+                "notunes"
+                "trailer"
+                "customshortcuts"
+                # the nix package errors when it is not located in /Applications
+                "android-studio"
+                "itsycal"
+                "db-browser-for-sqlite"
+                "dbeaver-community"
+                "postico"
+                "mitmproxy"
+                "fork"
+                # network
+                "wireshark-app"
+                # Doesn't allow you to make below/separate from the menubar
+                # "hiddenbar"
+                # Crashes on macos 26 tahoe
+                # "bartender"
+                # Productivity
+                # "cleanshot"
+                "meetingbar"
+                # "typora" # SHA-256 mismatch on download
+                "figma"
+                "ogdesign-eagle"
+                "logi-options+"
+                # Communication
+                "signal"
+                # Utilities
+                "yubico-authenticator"
+                "keepassxc"
+                # Quick Look Plugins
+                "qlmarkdown"
+                "qlstephen"
+                # Browsers
+                "firefox"
+                # Dev Tools
+                "visual-studio-code"
+                # Not always needed
+                # obs-studio
+                # net-news-wire
+                # zotero
+                # qbittorrent
+                # blender
+                "monitorcontrol"
+                "betterdisplay"
+              ];
             # Install Mac App Store apps. To get more ids, see https://github.com/mas-cli/mas?tab=readme-ov-file#-app-ids
             # masApps disabled — MASError 5 on nix
             masApps = {
@@ -360,7 +392,7 @@
 
       homeManagerConfig = {
         home-manager.extraSpecialArgs = {
-          inherit username;
+          inherit username isLite profile;
         };
         # Preserve existing files when Home Manager takes over (e.g. ~/.zprofile).
         home-manager.backupFileExtension = "before-home-manager";
@@ -372,11 +404,12 @@
         # arguments to home.nix
       };
       resetDockIconsApp = import ./reset-dock-icons-app.nix { inherit nixpkgs; };
-      setupApp = import ./setup-app.nix { inherit nixpkgs username; };
+      setupApp = import ./setup-app.nix { inherit nixpkgs username isLite; };
     in
     {
       # Build darwin flake using:
       # $ NIX_DARWIN_HOST="$(scutil --get LocalHostName)" NIX_DARWIN_USER="$(whoami)" sudo darwin-rebuild switch --flake ~/.config/dotfiles --impure
+      # Add NIX_DARWIN_PROFILE=lite for the lite profile.
       darwinConfigurations.${hostname} = nix-darwin.lib.darwinSystem {
         modules = [
           config

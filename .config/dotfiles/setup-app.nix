@@ -1,12 +1,12 @@
-{ nixpkgs, username }:
+{ nixpkgs, username, isLite }:
   system: let
     pkgs = import nixpkgs { inherit system; };
     userHome = "/Users/${username}";
     githubSshKey = "${userHome}/.ssh/github";
-    browser = "brave browser";
+    browser = "Google Chrome";
     app = pkgs.writeShellApplication {
       name = "setup";
-      runtimeInputs = with pkgs; [ git openssh coreutils tmux ];
+      runtimeInputs = with pkgs; [ git openssh coreutils ] ++ lib.optional (!isLite) tmux;
       text = ''
         # Detect if we're running over SSH (no GUI available)
         is_ssh() { [ -n "''${SSH_CLIENT:-}" ] || [ -n "''${SSH_TTY:-}" ]; }
@@ -31,38 +31,41 @@
           fi
         fi
 
-        echo "set up: TPM (Tmux Plugin Manager)"
-        if test -d "${userHome}/.tmux/plugins/tpm"; then
-          echo "skip: TPM already installed"
-        else
-          git clone https://github.com/tmux-plugins/tpm "${userHome}/.tmux/plugins/tpm"
-          echo "TPM installed."
-        fi
+        # Development tooling: skipped on lite machines
+        ${pkgs.lib.optionalString (!isLite) ''
+          echo "set up: TPM (Tmux Plugin Manager)"
+          if test -d "${userHome}/.tmux/plugins/tpm"; then
+            echo "skip: TPM already installed"
+          else
+            git clone https://github.com/tmux-plugins/tpm "${userHome}/.tmux/plugins/tpm"
+            echo "TPM installed."
+          fi
 
-        # Install/refresh the tmux plugins declared in ~/.tmux.conf (resurrect,
-        # continuum, sensible). Idempotent: skips ones already present. This is
-        # what 'prefix + I' does inside tmux, run headlessly so a fresh machine
-        # needs no manual step.
-        echo "set up: tmux plugins (via TPM)"
-        "${userHome}/.tmux/plugins/tpm/bin/install_plugins"
+          # Install/refresh the tmux plugins declared in ~/.tmux.conf (resurrect,
+          # continuum, sensible). Idempotent: skips ones already present. This is
+          # what 'prefix + I' does inside tmux, run headlessly so a fresh machine
+          # needs no manual step.
+          echo "set up: tmux plugins (via TPM)"
+          "${userHome}/.tmux/plugins/tpm/bin/install_plugins"
 
-        echo "set up: mise (runtime version manager)"
-        if test -f "${userHome}/.local/bin/mise"; then
-          echo "skip: mise already installed"
-        else
-          curl https://mise.run | sh
-        fi
+          echo "set up: mise (runtime version manager)"
+          if test -f "${userHome}/.local/bin/mise"; then
+            echo "skip: mise already installed"
+          else
+            curl https://mise.run | sh
+          fi
 
-        echo "set up: mise tools"
-        # Use the global config regardless of which directory you run setup from.
-        "${userHome}/.local/bin/mise" --cd "${userHome}" install
+          echo "set up: mise tools"
+          # Use the global config regardless of which directory you run setup from.
+          "${userHome}/.local/bin/mise" --cd "${userHome}" install
 
-        echo "set up: Rust (via rustup)"
-        if test -d "${userHome}/.cargo"; then
-          echo "skip: rustup already installed"
-        else
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
-        fi
+          echo "set up: Rust (via rustup)"
+          if test -d "${userHome}/.cargo"; then
+            echo "skip: rustup already installed"
+          else
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+          fi
+        ''}
 
         echo "Set up .secrets.env containing machine or organisation specific secrets, e.g. Artifactory credentials, Cloudflare credentials or device identifiers."
         touch "$HOME/.secrets.env"

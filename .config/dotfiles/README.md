@@ -46,23 +46,23 @@ Custom zsh functions live in `programs.zsh.initContent` in `home.nix`. They take
 
 ### `optimize` — compress video for sharing
 
-Re-encodes one or more videos into a shareable H.265/HEVC file, preserving resolution by default so screen recordings keep readable text. Output is written alongside the source with a `.opt.mp4` extension (`clip.mov` → `clip.opt.mp4`), and the optimized file(s) are revealed in Finder when done.
+Run `brew install ffmpeg` once. `optimize` uses software HEVC (`libx265`) with the `fast` preset in both modes. Large, high-frame-rate recordings can still take longer than playback. Switching to `slow` spends more CPU time on compression and may save space.
 
 ```bash
-optimize input.mov          # original resolution, CRF 16 -> input.opt.mp4
-optimize --small input.mov  # up to 720p, CRF 22 -> input.opt.mp4
-optimize *.mp4 clip.mkv     # batch; skips anything already named *.opt.mp4
+optimize --help
+optimize demo.mov             # demo.opt.mp4 at the original resolution
+optimize --small clip.mov     # clip.opt.mp4 within 1280×720
+optimize *.mp4 clip.mkv       # batch
 ```
 
-Encoding profiles:
+| Mode | Video | Stereo AAC | Best for |
+| --- | --- | --- | --- |
+| Default | Original resolution, CRF 16 | 192 kb/s | Screen recordings with fine text |
+| `--small` | Fits inside 1280×720, CRF 22 | 128 kb/s | Smaller uploads where some detail loss is acceptable |
 
-- **Default:** software `libx265`, CRF 16, `preset slow`; preserves the source resolution, rounding odd dimensions down by one pixel for `yuv420p`; AAC 192k stereo.
-- **`--small`:** software `libx265`, CRF 22, `preset slow`; fits within 1280×720 with the aspect ratio preserved, downscaling only; AAC 128k stereo. This trades text and image detail for a smaller file.
-- **Compatibility:** `-tag:v hvc1` and `-pix_fmt yuv420p` for Apple playback; `-movflags +faststart` for web streaming. HEVC is not universal — some upload targets still prefer H.264. FFmpeg autorotation handles portrait video.
+Both modes preserve aspect ratio, avoid upscaling and round dimensions down to even pixels for `yuv420p`. Files use the `hvc1` tag for Apple playback and `+faststart` for streaming. Check that your destination accepts HEVC.
 
-Both profiles favour detail over the smallest file. The slower preset spends more time compressing; output can be larger than before, and an already compressed source may not shrink. Use the original source when retrying, since re-encoding cannot restore detail lost in an earlier encode.
-
-Safety: never overwrites (uses `-n` plus a pre-check), skips inputs already named `*.opt.mp4`, removes the partial file if ffmpeg fails, and prints a `12.3MB -> 4.1MB (33% of original)` summary per file. Both profiles use the same output name. Requires `ffmpeg` (installed via Homebrew).
+Both modes write `<name>.opt.mp4` beside the source. The command skips existing outputs and inputs ending in `.opt.mp4`, reports the size change and reveals completed files in Finder. An already compressed file can grow. To try the other mode, move the first output aside and run the command on the original.
 
 ## Gotchas
 
@@ -93,6 +93,19 @@ If `brew config` reports a `HOMEBREW_REPOSITORY` ending in `.homebrew-is-managed
 
 The [root README](../../README.md#set-up-gpg) covers Git settings and public
 key registration. These steps use the existing OpenPGP identity.
+
+### GnuPG on macOS
+
+Both profiles prefer Nix GnuPG and LazyGit in zsh. Git uses `/run/current-system/sw/bin/gpg`. Homebrew may still need its own GnuPG for `gpgme`. Check `brew uses --installed gnupg` before removing it.
+
+Both installations share the agent socket in `~/.gnupg`. When switching providers, run the following once in a fresh shell. This clears cached passphrases.
+
+```bash
+/run/current-system/sw/bin/gpgconf --kill gpg-agent
+/run/current-system/sw/bin/gpgconf --launch gpg-agent
+gpg --version
+gpg-connect-agent 'GETINFO version' /bye
+```
 
 ### Check Pinentry
 

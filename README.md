@@ -30,26 +30,40 @@ dotfiles update-index --assume-unchanged .gitconfig
 # Install rosetta
 softwareupdate --install-rosetta --agree-to-license
 
+# Install Homebrew (it is managed outside Nix). https://brew.sh
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
 # Install Nix with Determinate Systems. https://docs.determinate.systems/
 curl -fsSL https://install.determinate.systems/nix | sh -s -- install --determinate
 
 # First time setup, run (taken from https://github.com/nix-darwin/nix-darwin)
+# For a non-development machine, add NIX_DARWIN_PROFILE=lite after `sudo` (see "Lite profile" below).
 sudo NIX_DARWIN_HOST="$(scutil --get LocalHostName)" NIX_DARWIN_USER="$(whoami)" nix run nix-darwin/nix-darwin-25.05#darwin-rebuild -- switch --flake ~/.config/dotfiles --impure
 ```
 
 - If you get errors (like `files would be overwritten by checkout`), see <https://www.atlassian.com/git/tutorials/dotfiles>
-- Applying further changes: `nix-rebuild`
+- Applying further changes: `nix-rebuild` (it remembers the profile the machine was built with)
 - Optional:
-  - Run setup app for initial provisioning (SSH keys, TPM, etc.): `NIX_DARWIN_USER="$(whoami)" nix run ~/.config/dotfiles#setup --impure`
+  - Run setup app for initial provisioning (SSH keys, TPM, etc.): `NIX_DARWIN_USER="$(whoami)" nix run ~/.config/dotfiles#setup --impure` (add `NIX_DARWIN_PROFILE=lite` to skip TPM, mise and Rust)
   - to clear all dock icons, run `nix run ~/.config/dotfiles#reset-dock-icons`
 - For signed commits, [set up GPG](#set-up-gpg) with the existing signing subkey.
+
+### Lite profile (non-development machines)
+
+Set `NIX_DARWIN_PROFILE=lite` on the first `darwin-rebuild` to get the same macOS defaults, zsh + Starship prompt, git/GPG config, fonts and Tailscale boot daemon, and a smaller set of command-line tools.
+
+- Apps (Homebrew casks, installed with `brew` directly since Homebrew is managed outside Nix): Google Chrome, Obsidian, PDF Expert, Calibre, ChatGPT, Claude, VLC, Rectangle, Tailscale, iTerm2, Maple Mono fonts (`font-maple-mono`, `-nf`, `-nf-cn`), plus AeroSpace, Bitwarden, CleanShot and Slack on the lite Mac
+- Nix provides vim, fzf, zoxide, GnuPG, LazyGit, gh, trash, tree, wget and htop. Install FFmpeg with `brew install ffmpeg` for `optimize`.
+- Lite skips tmux, Neovim, direnv, VS Code associations and automatic toolchain installation. Both profiles use existing mise shims. To install just the pinned Node version with mise, run `mise install node@25`.
+
+Apps that were installed by hand can be handed over to Homebrew (so `brew upgrade` manages them) with `brew install --cask --adopt <cask>`.
 
 ### Making changes
 
 `dotfiles` and its short alias `dtf` both run Git against this dotfiles repository.
 
 - Make changes to any config
-- Use lazygit for covenience: run `dlg` (it runs `lazygit --git-dir=$HOME/.cfg --work-tree=$HOME`)
+- Run `dlg` for these dotfiles or `lg` for the current repository. Both profiles include LazyGit.
 - Add the file to the git staging area: run `dotfiles add $filename`
 - Commit: run `dotfiles commit -m "example commit message"`
 - push to github: run `dotfiles push`
